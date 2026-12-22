@@ -27,6 +27,11 @@ R2 is optional — only active when `backups_r2_access_key` is configured. Both 
 | **daily-local** | 2:00 AM | local | `/base_data`, `/user_data` | `/base_data/homeassistant/vm`, `/base_data/backrest`, `/user_data/bookorbit`, caches, `*.log` | Full backup of everything |
 | **daily-r2** | 3:00 AM | r2 | `/base_data` only | `/base_data/homeassistant/vm`, `/base_data/backrest`, caches, `*.log` | Off-site configs only |
 
+Uptime Kuma's live SQLite database is in a Docker volume, so
+`services/uptime-kuma/backup-db.sh` exports a verified online backup to
+`/base_data/uptime-kuma-backup/kuma.db` at 1:30 AM; both plans include that
+file.
+
 > [!NOTE]
 > **Exclusions:**
 > - **Home Assistant VM:** The 32GB raw virtual disk at `/base_data/homeassistant/vm/` is excluded. Native `.tar` backups are synced by `sync-backups.sh` to `/base_data/homeassistant/backups/`.
@@ -93,22 +98,22 @@ docker compose up -d <service>
 3. Configure R2 credentials (Terraform outputs)
 4. Restore: `docker exec backrest restic -r rclone:r2:<bucket> restore latest --target /tmp/restore`
 
-> **Note:** R2 backups only contain service configs (`/base_data`), not user data. Documents and books can be restored directly from ProtonDrive if `protondrive_sync_directory` is configured. Other large data (foundryvtt worlds, sure data) must be restored from local backups or original sources.
+> **Note:** R2 backups only contain service configs (`/base_data`), not user data. The local restic repo (`/base_data` + `/user_data`, minus intentionally excluded paths) is mirrored to ProtonDrive `/Containers` when `protondrive_sync_restic` is enabled; `/user_data/bookorbit` and `/user_data/paperless` sync raw to ProtonDrive. Media libraries and other paths outside `Config` and `NEXUS_USERDATA_DIRECTORY` are not covered by Backrest.
 
 ## ProtonDrive Sync (Temporary)
 
-> **Workaround** until [rclone adds ProtonDrive support](https://github.com/rclone/rclone/issues/5804). Once available, replace with rclone remotes.
+> **Workaround** until migrated to rclone's ProtonDrive backend (added in rclone v1.64). Once migrated, replace with rclone remotes.
 
-Three daily rsyncs to a ProtonDrive-mounted directory. All use `--delete` so ProtonDrive always mirrors the source exactly.
+Daily rsync to a ProtonDrive-mounted directory while containers stay running; the restic repo mirror is opt-in. `--delete` keeps it a true mirror, so stale files and old restic snapshots/packs are pruned automatically.
 
 | Job | Schedule | Source | Destination | Purpose |
 |---------|----------|--------|-------------|---------|
-| `nexus-protondrive-sync` | 3:30 AM | `Backups/` (restic repos) | `protondrive_sync_directory/Containers` | Restic repos mirrored to ProtonDrive |
+| `nexus-protondrive-sync` | 3:30 AM | `Backups/` (restic repos) | `protondrive_sync_directory/Containers` | Restic repos mirrored (opt-in: `protondrive_sync_restic: true`) |
 | `nexus-protondrive-bookorbit-sync` | 5:00 AM | `$NEXUS_USERDATA_DIRECTORY/bookorbit` | `protondrive_sync_directory/bookorbit` | Raw books, no restic dependency |
 
 The raw data sync (bookorbit) means books are recoverable directly from ProtonDrive without needing restic at all.
 
-**Enable:** Set `protondrive_sync_directory` to the root backup directory (e.g. `.../ProtonDrive/Backups`) and `nexus_userdata_directory` in vault. All sync jobs are installed/removed automatically on deploy (LaunchAgents on macOS, crontabs on Linux). Destination subdirectories are created automatically on first run.
+**Enable:** Set `protondrive_sync_directory` to the root backup directory (e.g. `.../ProtonDrive/Backups`) and `nexus_userdata_directory` in vault. All sync jobs are installed/removed automatically on deploy (LaunchAgents on macOS, crontabs on Linux). Destination subdirectories are created automatically on first run. The restic repo sync requires `protondrive_sync_restic: true`; it is off by default because rsyncing a live restic repo is not a backup of record.
 
 **Migrate to rclone:**
 1. Add a ProtonDrive rclone remote (`rclone config`)
@@ -119,5 +124,5 @@ The raw data sync (bookorbit) means books are recoverable directly from ProtonDr
 
 ## Maintenance
 
-- **Daily**: Automated backups at 2 AM (local), 3 AM (R2), 3:30 AM–5 AM (ProtonDrive rsync if enabled: restic repos at 3:30, bookorbit at 5:00)
+- **Daily**: Automated backups at 2 AM (local), 3 AM (R2), 3:30 AM–5 AM (ProtonDrive rsync if enabled: restic repos at 3:30 with `protondrive_sync_restic`, bookorbit at 5:00)
 - **Weekly**: Automated pruning at 6 AM Sunday on both repos; `nexus maintenance weekly` verifies backups exist
