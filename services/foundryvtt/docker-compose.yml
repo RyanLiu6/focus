@@ -1,6 +1,6 @@
 services:
   foundryvtt:
-    image: felddy/foundryvtt:14.370.1
+    image: felddy/foundryvtt:14.371.0
     container_name: foundryvtt
     restart: "unless-stopped"
     deploy:
