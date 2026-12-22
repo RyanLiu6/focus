@@ -392,12 +392,16 @@ if ("beszel" in services or "uptime-kuma" in services) and secrets.get(
 protondrive_sync_directory = secrets.get("protondrive_sync_directory", "").rstrip("/")
 NEXUS_USERDATA = secrets.get("nexus_userdata_directory", "").rstrip("/")
 
-if protondrive_sync_directory:
-    is_darwin = platform.system() == "Darwin"
-    home = str(Path.home())
+is_darwin = platform.system() == "Darwin"
+home = str(Path.home())
 
+if protondrive_sync_directory or "uptime-kuma" in services:
     sync_jobs: list[dict[str, Any]] = []
-    if "backups" in services and secrets.get("protondrive_sync_restic", False):
+    if (
+        protondrive_sync_directory
+        and "backups" in services
+        and secrets.get("protondrive_sync_restic", False)
+    ):
         sync_jobs.append(
             {
                 "id": "com.nexus.protondrive-sync",
@@ -417,7 +421,7 @@ if protondrive_sync_directory:
             }
         )
 
-    if NEXUS_USERDATA and "bookorbit" in services:
+    if protondrive_sync_directory and NEXUS_USERDATA and "bookorbit" in services:
         sync_jobs.append(
             {
                 "id": "com.nexus.protondrive-bookorbit-sync",
@@ -428,20 +432,17 @@ if protondrive_sync_directory:
                     f"{NEXUS_ROOT}/scripts/sync-to-protondrive.sh",
                     f"{NEXUS_USERDATA}/bookorbit",
                     f"{protondrive_sync_directory}/bookorbit",
-                    "bookorbit",
-                    "bookorbit-db",
                 ],
                 "cron_name": "nexus-protondrive-bookorbit-sync",
                 "cron_command": (
                     f"{NEXUS_ROOT}/scripts/sync-to-protondrive.sh "
                     f"{NEXUS_USERDATA}/bookorbit "
-                    f"{protondrive_sync_directory}/bookorbit "
-                    f"bookorbit bookorbit-db"
+                    f"{protondrive_sync_directory}/bookorbit"
                 ),
             }
         )
 
-    if NEXUS_USERDATA and "paperless" in services:
+    if protondrive_sync_directory and NEXUS_USERDATA and "paperless" in services:
         sync_jobs.append(
             {
                 "id": "com.nexus.protondrive-paperless-sync",
@@ -452,17 +453,32 @@ if protondrive_sync_directory:
                     f"{NEXUS_ROOT}/scripts/sync-to-protondrive.sh",
                     f"{NEXUS_USERDATA}/paperless",
                     f"{protondrive_sync_directory}/paperless",
-                    "paperless-web",
-                    "paperless-redis",
-                    "paperless-db",
                 ],
                 "cron_name": "nexus-protondrive-paperless-sync",
                 "cron_command": (
                     f"{NEXUS_ROOT}/scripts/sync-to-protondrive.sh "
                     f"{NEXUS_USERDATA}/paperless "
-                    f"{protondrive_sync_directory}/paperless "
-                    f"paperless-web paperless-redis paperless-db"
+                    f"{protondrive_sync_directory}/paperless"
                 ),
+            }
+        )
+
+    if "uptime-kuma" in services:
+        sync_jobs.append(
+            {
+                "id": "com.nexus.uptime-kuma-backup",
+                "hour": 1,
+                "minute": 30,
+                "args": [
+                    "/bin/bash",
+                    f"{NEXUS_ROOT}/services/uptime-kuma/backup-db.sh",
+                    NEXUS_DATA,
+                ],
+                "cron_name": "nexus-uptime-kuma-backup",
+                "cron_command": (
+                    f"{NEXUS_ROOT}/services/uptime-kuma/backup-db.sh {NEXUS_DATA}"
+                ),
+                "run_at_load": False,
             }
         )
 
@@ -478,6 +494,7 @@ if protondrive_sync_directory:
             args_xml = "".join(
                 f"<string>{arg}</string>\n        " for arg in job["args"]
             )
+            run_at_load = "true" if job.get("run_at_load", True) else "false"
             plist_content = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -496,7 +513,7 @@ if protondrive_sync_directory:
         <integer>{job["minute"]}</integer>
     </dict>
     <key>RunAtLoad</key>
-    <true/>
+    <{run_at_load}/>
     <key>StandardOutPath</key>
     <string>{home}/Library/Logs/nexus/{job["id"]}.log</string>
     <key>StandardErrorPath</key>
@@ -521,6 +538,7 @@ if protondrive_sync_directory:
             "com.nexus.protondrive-sync",
             "com.nexus.protondrive-paperless-sync",
             "com.nexus.protondrive-bookorbit-sync",
+            "com.nexus.uptime-kuma-backup",
         }
         active_job_ids = {job["id"] for job in sync_jobs}
         for stale_id in sorted(known_job_ids - active_job_ids):

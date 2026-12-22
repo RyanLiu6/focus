@@ -132,14 +132,28 @@ To prevent bloating your daily Backrest and Cloudflare R2 snapshots with a 32GB 
 1. **VM Disk Excluded from Backrest:**
    Backrest's plans (`daily-local` and `daily-r2`) explicitly exclude `/base_data/homeassistant/vm`.
 2. **Automated Backup Sync (`sync-backups.sh`):**
-   A script periodically pulls compact `.tar` backups from HAOS (`/mnt/data/supervisor/backup/`) over SSH port 22222 into `/Volumes/Data/Config/homeassistant/backups/`.
+   A script periodically pulls compact `.tar` backups from HAOS (`/mnt/data/supervisor/backup/`) over SSH port 22222 into `${NEXUS_DATA_DIRECTORY}/Config/homeassistant/backups/`.
 3. **Automated via LaunchAgent:**
-   Managed by `services/homeassistant/com.nexus.havm-backup-sync.plist` running every 6 hours.
+   Managed by `services/homeassistant/com.nexus.havm-backup-sync.plist` running daily at 07:00.
 
 ```bash
 # Enable the backup sync LaunchAgent
 ln -sf ~/dev/nexus/services/homeassistant/com.nexus.havm-backup-sync.plist ~/Library/LaunchAgents/
 launchctl load ~/Library/LaunchAgents/com.nexus.havm-backup-sync.plist
+```
+
+### 4. Network Watchdog (Bridged NIC Recovery)
+
+Apple Virtualization's bridged network attachment does not reattach after the
+host NIC (`en0`) link flaps. The VM process stays running and `/health` stays
+`OK`, but HA drops off the LAN. `services/homeassistant/watchdog.sh` probes
+`http://<HOME_ASSISTANT_IP>/` every 60s and kickstarts `com.nexus.havm` after 5
+consecutive failures while HAVM `/health` is still OK. It ignores an
+intentionally unloaded VM and enforces a 30-minute restart cooldown.
+
+```bash
+ln -sf ~/dev/nexus/services/homeassistant/com.nexus.havm-watchdog.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.nexus.havm-watchdog.plist
 ```
 
 ### Backup encryption key
@@ -149,6 +163,10 @@ Automatic backups are encrypted (`protected: true`). The key is required to rest
 1. In Home Assistant: **Settings → System → Backups → three-dot menu → Backup encryption key**.
 2. Store the key in `config/secrets.enc.yml` as `ha_backup_password` (SOPS).
 3. Do not rotate it without a tested restore; existing backups become unrecoverable.
+
+### SSH key passphrase
+
+The HAOS SSH key (`~/.ssh/ha_key`) is passphrase-protected. Store its passphrase in SOPS as `ha_ssh_key_passphrase`; `~/.ssh/ha-askpass.sh` reads it when the dedicated ssh-agent first loads the key. This is separate from `ha_backup_password`, which decrypts the HA backup archives.
 
 ### Security verification
 
@@ -235,6 +253,7 @@ Home Assistant is displayed under the **Core** services category on Glance:
 | Check HAVM service status | `launchctl list \| grep havm` |
 | View HAVM VM logs | `tail -f /opt/homebrew/var/log/havm.log` |
 | View Backup Sync logs | `tail -f /opt/homebrew/var/log/havm-backup-sync.log` |
+| View Watchdog logs | `tail -f /opt/homebrew/var/log/havm-watchdog.log` |
 | Manually trigger backup sync | `~/dev/nexus/services/homeassistant/sync-backups.sh` |
 | Check HAVM metrics | `curl -s http://localhost:9210/metrics` |
 | Check VM health | `curl -s http://localhost:9210/health` |

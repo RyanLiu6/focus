@@ -336,6 +336,23 @@ def restore(
 
 
 # =============================================================================
+# Home Assistant
+# =============================================================================
+
+
+@task
+def alarm_pin_sync(c: Context) -> None:
+    """Sync the SOPS Alarmo human PIN into Home Assistant.
+
+    Stops HA only when the stored hash differs from the SOPS PIN.
+
+    Args:
+        c: Invoke context.
+    """
+    c.run("uv run python scripts/sync-ha-alarm-pin.py")
+
+
+# =============================================================================
 # Bare Metal Services
 # =============================================================================
 

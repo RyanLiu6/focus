@@ -22,12 +22,32 @@ visually distinct. Monitor names and tags live in the Kuma SQLite database
 
 ## Backups
 
-The SQLite database is in the named volume `nexus-uptime-kuma-data`, so it is
-**not** covered by Backrest's `${NEXUS_DATA_DIRECTORY}/Config` mount. Back it up
-with a volume-aware job (for example a container that runs
-`sqlite3 /data/kuma.db ".backup /backup/kuma.db"`), or use Kuma's built-in
-export. The pre-migration copy in `${NEXUS_DATA_DIRECTORY}/Config/uptime-kuma`
-is a stale, corrupt bind-mount snapshot and should not be restored.
+The live SQLite database is in the named volume `nexus-uptime-kuma-data`, so it
+is **not** directly visible to Backrest. `backup-db.sh` uses SQLite's online
+backup API inside the running container, verifies `PRAGMA integrity_check`,
+and atomically writes a consistent copy to:
+
+`${NEXUS_DATA_DIRECTORY}/Config/uptime-kuma-backup/kuma.db`
+
+`infra.py` installs a daily job at 01:30 (LaunchAgent on macOS, crontab on
+Linux), before Backrest's 02:00 local and 03:00 R2 snapshots, so the dump is
+included in both repositories and, when `protondrive_sync_restic` is enabled,
+the ProtonDrive restic mirror. The job is
+removed automatically when `uptime-kuma` is not deployed. The backup file is
+mode `0600`.
+
+The pre-migration copy in `${NEXUS_DATA_DIRECTORY}/Config/uptime-kuma` is a
+stale, corrupt bind-mount snapshot; do not restore it. Restore only
+`Config/uptime-kuma-backup/kuma.db` into `/app/data/kuma.db` in the volume
+with Kuma stopped.
+
+Manual run:
+
+```bash
+services/uptime-kuma/backup-db.sh "${NEXUS_DATA_DIRECTORY:-$HOME/Data}"
+```
+
+Log: `~/Library/Logs/nexus/com.nexus.uptime-kuma-backup.log` (macOS).
 
 ## Secrets (`config/secrets.enc.yml`)
 

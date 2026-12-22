@@ -19,6 +19,7 @@ dependencies = [
     "requests>=2.31.0",
     "aiohttp>=3.9.0",
     "pyinfra>=3.10.0",
+    "bcrypt>=5.0.0",
 ]
 
 [project.optional-dependencies]
