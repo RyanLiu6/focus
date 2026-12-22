@@ -1,6 +1,6 @@
 services:
   sure-web:
-    image: ghcr.io/we-promise/sure:latest@sha256:aedf35e6ebd6eefa089b7c0b2deb05e14c0251a211159f736b6cdf43e1033529
+    image: ghcr.io/we-promise/sure:latest
     container_name: sure-web
     restart: unless-stopped
     deploy:
@@ -46,7 +46,7 @@ services:
       - "traefik.http.routers.sure-web.tls.certresolver=certchallenge"
 
   sure-worker:
-    image: ghcr.io/we-promise/sure:latest@sha256:aedf35e6ebd6eefa089b7c0b2deb05e14c0251a211159f736b6cdf43e1033529
+    image: ghcr.io/we-promise/sure:latest
     container_name: sure-worker
     command: bundle exec sidekiq
     restart: unless-stopped
@@ -82,7 +82,7 @@ services:
         condition: service_healthy
 
   sure-db:
-    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    image: postgres:18
     container_name: sure-db
     restart: unless-stopped
     shm_size: 128m
@@ -108,7 +108,7 @@ services:
       retries: 5
 
   sure-redis:
-    image: redis:8.12@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+    image: redis:8.12
     container_name: sure-redis
     restart: unless-stopped
     deploy:

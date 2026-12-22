@@ -126,7 +126,7 @@ Every service must have:
    - `restart: unless-stopped`
    - `deploy.resources.limits.memory` (and a sensible reservation)
    - `healthcheck` for databases/queues
-   - image pins as `tag@sha256:<digest>`; keep the readable tag
+   - image references use readable release tags (`repo:tag`), not digest pins
 3. A `README.md` covering purpose, architecture, secrets, and operations.
 
 Contract tests enforce memory limits, restart policy, HTTPS labels, and

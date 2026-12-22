@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:v3.8@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    image: traefik:v3.8
     container_name: traefik
     restart: unless-stopped
     command:
@@ -56,7 +56,7 @@ services:
       - "traefik.http.routers.dashboard.tls.certresolver=certchallenge"
 
   socket-proxy:
-    image: tecnativa/docker-socket-proxy:latest@sha256:2f1c79c16e1fb537eefaa200fb0a849a2c0356b73222f94cde252fa9de8dcfc4
+    image: tecnativa/docker-socket-proxy:latest
     container_name: socket-proxy
     restart: unless-stopped
     read_only: true
