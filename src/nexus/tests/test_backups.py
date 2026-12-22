@@ -21,7 +21,7 @@ class TestBackupsDockerCompose:
 
     def test_image_is_backrest(self, compose_config: dict[str, Any]) -> None:
         image = compose_config["services"]["backrest"]["image"]
-        assert image.startswith("ghcr.io/garethgeorge/backrest:latest@sha256:")
+        assert image == "ghcr.io/garethgeorge/backrest:latest"
 
     def test_required_env_vars_present(self, compose_config: dict[str, Any]) -> None:
         env = compose_config["services"]["backrest"]["environment"]

@@ -1,6 +1,6 @@
 services:
   pigallery2:
-    image: bpatrik/pigallery2:latest@sha256:55b3ed65c170717a81a22bae1cd4ab12b4dfced0e3be2b60b0dcd713e92bbcb2
+    image: bpatrik/pigallery2:latest
     container_name: pigallery2
     restart: unless-stopped
     init: true

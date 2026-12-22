@@ -1,6 +1,6 @@
 services:
   beszel:
-    image: henrygd/beszel:latest@sha256:b0be90bd4aee2993fde763032a5098ce4386fba43cfe5031ec017b8d9e8c97a2
+    image: henrygd/beszel:latest
     container_name: beszel
     restart: unless-stopped
     deploy:
@@ -34,7 +34,7 @@ services:
       - "traefik.http.routers.beszel.tls.certresolver=certchallenge"
 
   beszel-agent:
-    image: henrygd/beszel-agent:latest@sha256:343254226ae57a5cc6f8c23c755b1464730aba2abc7043116a2e222711ec6e1a
+    image: henrygd/beszel-agent:latest
     container_name: beszel-agent
     restart: unless-stopped
     network_mode: host
